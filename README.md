@@ -2,6 +2,8 @@
 
 A floating plush companion for [Devin](https://devin.ai) — like Codex Pets, but for Devin sessions on macOS.
 
+![Mini Devin: idle → working → done](assets/demo.gif)
+
 He sits in a small always-on-top window while you work:
 
 | Moment | Behavior |
