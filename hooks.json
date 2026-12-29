@@ -1,0 +1,42 @@
+{
+  "SessionStart": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "\"${PLUGIN_ROOT}/bin/petctl.sh\" start", "timeout": 10 }
+      ]
+    }
+  ],
+  "UserPromptSubmit": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "\"${PLUGIN_ROOT}/bin/petctl.sh\" working", "timeout": 10 }
+      ]
+    }
+  ],
+  "PermissionRequest": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "\"${PLUGIN_ROOT}/bin/petctl.sh\" attention", "timeout": 10 }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "\"${PLUGIN_ROOT}/bin/petctl.sh\" done", "timeout": 10 }
+      ]
+    }
+  ],
+  "SessionEnd": [
+    {
+      "matcher": "",
+      "hooks": [
+        { "type": "command", "command": "\"${PLUGIN_ROOT}/bin/petctl.sh\" stop", "timeout": 10 }
+      ]
+    }
+  ]
+}

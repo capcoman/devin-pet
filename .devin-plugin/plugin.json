@@ -1,0 +1,7 @@
+{
+  "name": "devin-pet",
+  "version": "0.1.0",
+  "description": "A floating Devin-plush companion: bobs along while you work, spins while the agent runs, waves when input is needed, and celebrates with animation and sound when a chat finishes.",
+  "author": { "name": "Cenk Gultekin" },
+  "platforms": ["local"]
+}
