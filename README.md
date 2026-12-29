@@ -7,12 +7,12 @@ He sits in a small always-on-top window while you work:
 | Moment | Behavior |
 |---|---|
 | Session starts | Wakes up with a purr |
-| Devin is working | 💭 badge, gentle rocking |
+| Devin is working | Pulsing "typing dots" by his head + barely-there sway |
 | Devin needs your approval | ❗ badge, urgent bounce + ping |
-| Devin finishes a turn | A small smooth happy shake + chime |
+| Devin finishes a turn | Green ✓ pop + a small slow happy shake + chime |
 | All sessions end | Waves 💤 and tucks himself away |
 
-Idle animation is intentionally minimal — a slow ~1px breathing drift that won't pull your attention.
+All motion eases between states (~0.5s) instead of snapping. Idle and working animations are intentionally minimal — they won't pull your attention.
 
 ## Install
 

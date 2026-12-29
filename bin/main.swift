@@ -88,6 +88,121 @@ private final class PlushView: NSView {
             s.draw(at: NSPoint(x: b.maxX - b.width * 0.32, y: b.height * 0.03))
         }
     }
+
+    // MARK: thinking dots — three dots pulsing in sequence near his head
+
+    private var thinkingOn = false
+    private var dots: [CAShapeLayer] = []
+
+    func setThinking(_ on: Bool) {
+        guard on != thinkingOn else { return }
+        thinkingOn = on
+        guard on else {
+            for dot in dots {
+                dot.removeAllAnimations()
+                let out = CABasicAnimation(keyPath: "opacity")
+                out.fromValue = dot.presentation()?.opacity ?? 1
+                out.toValue = 0
+                out.duration = 0.3
+                out.fillMode = .forwards
+                out.isRemovedOnCompletion = false
+                dot.add(out, forKey: "fadeOut")
+            }
+            let old = dots
+            dots.removeAll()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                old.forEach { $0.removeFromSuperlayer() }
+            }
+            return
+        }
+        let d = bounds.width * 0.05
+        for i in 0..<3 {
+            let dot = CAShapeLayer()
+            dot.frame = bounds
+            dot.path = CGPath(ellipseIn: CGRect(
+                x: bounds.width * 0.68 + CGFloat(i) * d * 1.9,
+                y: bounds.height * 0.86,
+                width: d, height: d), transform: nil)
+            dot.fillColor = NSColor.white.withAlphaComponent(0.95).cgColor
+            dot.shadowColor = NSColor.black.withAlphaComponent(0.4).cgColor
+            dot.shadowRadius = 2
+            dot.shadowOpacity = 1
+            dot.shadowOffset = .zero
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 0.15
+            a.toValue = 1
+            a.duration = 0.8
+            a.autoreverses = true
+            a.repeatCount = .infinity
+            a.timeOffset = Double(i) * 0.27
+            dot.add(a, forKey: "pulse")
+            layer?.addSublayer(dot)
+            dots.append(dot)
+        }
+    }
+
+    // MARK: done check — green ✓ that pops in briefly at top-right
+
+    func popCheck() {
+        guard let layer else { return }
+        let size = bounds.width * 0.30
+        let group = CALayer()
+        group.frame = CGRect(x: bounds.maxX - size - 4, y: bounds.maxY - size - 4,
+                             width: size, height: size)
+
+        let ring = CAShapeLayer()
+        ring.path = CGPath(ellipseIn: CGRect(origin: .zero, size: group.frame.size).insetBy(dx: 1, dy: 1),
+                           transform: nil)
+        ring.fillColor = NSColor.systemGreen.withAlphaComponent(0.92).cgColor
+
+        let check = CAShapeLayer()
+        let p = CGMutablePath()
+        let u = size / 10
+        p.move(to: CGPoint(x: 2.2 * u, y: 4.8 * u))
+        p.addLine(to: CGPoint(x: 4.3 * u, y: 2.9 * u))
+        p.addLine(to: CGPoint(x: 7.8 * u, y: 7.0 * u))
+        check.path = p
+        check.strokeColor = NSColor.white.cgColor
+        check.lineWidth = u * 1.3
+        check.lineCap = .round
+        check.lineJoin = .round
+        check.fillColor = nil
+
+        group.addSublayer(ring)
+        group.addSublayer(check)
+        group.opacity = 0
+        layer.addSublayer(group)
+
+        let pop = CAKeyframeAnimation(keyPath: "transform.scale")
+        pop.values = [0, 1.2, 1.0]
+        pop.keyTimes = [0, 0.6, 1]
+        pop.duration = 0.35
+        pop.timingFunctions = [CAMediaTimingFunction(name: .easeOut),
+                               CAMediaTimingFunction(name: .easeInEaseOut)]
+
+        let fadeIn = CABasicAnimation(keyPath: "opacity")
+        fadeIn.fromValue = 0
+        fadeIn.toValue = 1
+        fadeIn.duration = 0.15
+        fadeIn.fillMode = .forwards
+        fadeIn.isRemovedOnCompletion = false
+
+        group.add(pop, forKey: "pop")
+        group.add(fadeIn, forKey: "fadeIn")
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.15) {
+            let out = CABasicAnimation(keyPath: "opacity")
+            out.fromValue = 1
+            out.toValue = 0
+            out.duration = 0.3
+            out.fillMode = .forwards
+            out.isRemovedOnCompletion = false
+            group.add(out, forKey: "fadeOut")
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            group.removeFromSuperlayer()
+        }
+    }
 }
 
 
@@ -219,10 +334,13 @@ private final class PetController {
         switch m {
         case .idle:
             plush.badge = nil
+            plush.setThinking(false)
         case .working:
             plush.badge = nil
+            plush.setThinking(true)
         case .attention:
             plush.badge = "❗"
+            plush.setThinking(false)
             playSound("Ping")
         case .celebrate, .bye:
             break
@@ -234,6 +352,8 @@ private final class PetController {
         mood = .celebrate
         celebrateUntil = t + 2.2
         plush.badge = nil
+        plush.setThinking(false)
+        plush.popCheck()
         playSound("Hero")
     }
 
@@ -242,42 +362,71 @@ private final class PetController {
         mood = .bye
         byeStartedAt = t
         plush.badge = "💤"
+        plush.setThinking(false)
         playSound("Bottle")
         PetController.savePosition(panel.frame.origin)
     }
 
-    // MARK: animation tick
+    // MARK: animation tick — phase accumulates continuously while
+    // frequency/amplitude ease toward each mood's targets, so state
+    // changes glide instead of snapping.
+
+    private var rotPhase = 0.0
+    private var yPhase = 0.0
+    private var rotF: CGFloat = 0.55, rotA: CGFloat = 0.02
+    private var yF: CGFloat = 0.8, yA: CGFloat = 1.5
+    private var pulseA: CGFloat = 0
 
     private func tick() {
-        t += 1.0 / 30
+        let dt = 1.0 / 30
+        t += dt
         playingSounds.removeAll { !$0.isPlaying }
 
         if mood == .celebrate, t > celebrateUntil { setMood(.idle) }
 
-        var y: CGFloat = 0
-        var rot: CGFloat = 0
-        var sx: CGFloat = 1
-        var sy: CGFloat = 1
-
+        // per-mood targets
+        var tRotF: CGFloat = 0.55, tRotA: CGFloat = 0.02
+        var tyF: CGFloat = 0.8, tyA: CGFloat = 1.5
+        var tPulse: CGFloat = 0
         switch mood {
         case .idle:
-            // barely-there breathing — should not pull the eye
-            y = CGFloat(sin(t * 0.8)) * 1.5
-            rot = CGFloat(sin(t * 0.55)) * 0.02
+            break // barely-there breathing — should not pull the eye
         case .working:
-            rot = CGFloat(sin(t * 9)) * 0.13
-            y = abs(CGFloat(sin(t * 9))) * 4
+            // barely-there sway — the dots carry the signal
+            tRotF = 4;   tRotA = 0.04
+            tyF = 4;     tyA = 1.5
         case .attention:
-            y = abs(CGFloat(sin(t * 11))) * 7
-            rot = CGFloat(sin(t * 11)) * 0.10
+            tRotF = 11;  tRotA = 0.10
+            tyF = 11;    tyA = 7
         case .celebrate:
             // small slow happy shake
-            rot = CGFloat(sin(t * 5.5)) * 0.06
-            y = abs(CGFloat(sin(t * 2.75))) * 3
-            let pulse = CGFloat(sin(t * 5.5)) * 0.02
-            sx = 1 + pulse
-            sy = 1 + pulse
+            tRotF = 5.5; tRotA = 0.06
+            tyF = 2.75;  tyA = 3
+            tPulse = 0.02
         case .bye:
+            break // overridden below
+        }
+
+        // ease toward targets (~0.5s settle)
+        let k: CGFloat = 0.06
+        rotF += (tRotF - rotF) * k
+        rotA += (tRotA - rotA) * k
+        yF += (tyF - yF) * k
+        yA += (tyA - yA) * k
+        pulseA += (tPulse - pulseA) * k
+
+        rotPhase += Double(rotF) * dt
+        yPhase += Double(yF) * dt
+
+        var y = abs(CGFloat(sin(yPhase))) * yA
+        var rot = CGFloat(sin(rotPhase)) * rotA
+        var sx: CGFloat = 1
+        var sy: CGFloat = 1
+        let pulse = CGFloat(sin(rotPhase)) * pulseA
+        sx += pulse
+        sy += pulse
+
+        if mood == .bye {
             let d = t - byeStartedAt
             y = -CGFloat(d) * 110
             rot = CGFloat(sin(t * 10)) * 0.20
