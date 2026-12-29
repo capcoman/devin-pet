@@ -220,7 +220,7 @@ private final class PetController {
         case .idle:
             plush.badge = nil
         case .working:
-            plush.badge = "💭"
+            plush.badge = nil
         case .attention:
             plush.badge = "❗"
             playSound("Ping")
@@ -271,10 +271,10 @@ private final class PetController {
             y = abs(CGFloat(sin(t * 11))) * 7
             rot = CGFloat(sin(t * 11)) * 0.10
         case .celebrate:
-            // small smooth happy shake
-            rot = CGFloat(sin(t * 9)) * 0.09
-            y = abs(CGFloat(sin(t * 4.5))) * 5
-            let pulse = CGFloat(sin(t * 9)) * 0.03
+            // small slow happy shake
+            rot = CGFloat(sin(t * 5.5)) * 0.06
+            y = abs(CGFloat(sin(t * 2.75))) * 3
+            let pulse = CGFloat(sin(t * 5.5)) * 0.02
             sx = 1 + pulse
             sy = 1 + pulse
         case .bye:
